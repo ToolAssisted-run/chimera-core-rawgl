@@ -19,8 +19,10 @@ static char g_load_error[1024];
  * mask covers the first 64. A step sees their union. */
 static uint8_t g_set_buttons[RAWGL_BTN_COUNT];
 
-/* Turbo: the picture is not converted. Only the conversion - the engine draws
- * its screen whatever happens, because what it draws is part of the game. */
+/* Turbo changes nothing in this core: the engine draws its screen whatever
+ * happens, because what it draws is part of the game, and the picture is
+ * converted on every step too, because it is part of the state
+ * (rawgl-driver.cpp, setScreenPixels555). */
 ECL_INVISIBLE int chimera_render_enabled = 1;
 
 ECL_EXPORT const char *GetLoadError(void) { return g_load_error; }

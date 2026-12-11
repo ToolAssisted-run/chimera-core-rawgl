@@ -8,8 +8,8 @@
 #                and lag, the machine's clock and both memory domains
 #   rerecord     the sandbox saved and loaded before every step = without
 #   session      saved at a step, a new host, loaded, finished = without
-#   turbo        the first half not drawn: the rest the same, and the first
-#                half's pictures really not drawn
+#   turbo        the first half not drawn: the same run, pictures and all
+#                (the picture is converted on every step, drawn or not)
 #   releases     the synthetic game as the 15th and 20th Anniversary Editions,
 #                Windows 3.1 and the 3DO (its folder, its disc image read in
 #                place, and the disc as a CHD): native = sandbox, rerecord,
@@ -50,7 +50,9 @@
 #   teeth        the equivalence comparison sees a one-step difference
 #   engine       (with -c) the package through Chimera's own engine, headless:
 #                chimera-run plays a movie in Chimera's format (console
-#                buttons, then P1's), with and without rerecording
+#                buttons, then P1's), with and without rerecording; states
+#                stored with the steps drawn and not drawn are the same bytes
+#                (chimera-run --check-turbo-states)
 #
 # usage: run-gate.sh [-m <miniBox dir>] [-g [<id>=]<file>]... [-R <release>] [-M <movie>]
 #                    [-f <frames>] [-c <chimera-run>] [-r <ROM dir>]
@@ -143,10 +145,10 @@ at=$((frames * 3 / 5))
 same session "$work/s.txt" "$work/w.txt" "saved at step $at (paused), loaded into a new host = straight"
 
 "$native" "$work/synth" --frames "$frames" --movie "$movie" --turbo > "$work/t.txt"
-digests "$work/t.txt" | grep -v '^videoHash=' > "$work/t.d"
-digests "$work/n.txt" | grep -v '^videoHash=' > "$work/n.d"
-if cmp -s "$work/t.d" "$work/n.d" && [ "$(value "$work/t.txt" videoHash)" != "$(value "$work/n.txt" videoHash)" ]; then
-	pass "turbo: first half undrawn - second half's pictures, the sound, the steps and memory the same; the first half's pictures not"
+digests "$work/t.txt" > "$work/t.d"
+digests "$work/n.txt" > "$work/n.d"
+if cmp -s "$work/t.d" "$work/n.d"; then
+	pass "turbo: first half undrawn - the same run, pictures and all (the picture is converted on every step)"
 else
 	fail "turbo"; diff "$work/t.d" "$work/n.d" | head
 fi
@@ -532,6 +534,15 @@ PY
 		pass "engine: chimera-run plays fire at step 10 to part 16003 by step 60, the same with --rerecord"
 	else
 		fail "engine: chimera-run"; tail -3 "$work/engine.out"
+	fi
+	# a Turbo seek runs steps without drawing them and stores states on the
+	# way: each must be the same bytes as a state stored after the same steps
+	# drawn (the picture is converted on every step)
+	if ( cd "$work" && "$chimera_run" --project "$work/engine.chimeraProject" "$work/package/rawgl.chimeraCore" --firmware "dos-disk=$work/synth/game.zip" \
+		--check-turbo-states 20,40,60 ) > "$work/turbo.out" 2>&1 && [ "$(grep -c ': the same' "$work/turbo.out")" = 3 ]; then
+		pass "engine: turbo states - states stored at steps 20, 40 and 60 are the same bytes drawn or not"
+	else
+		fail "engine: turbo states"; grep '^turbo-states ' "$work/turbo.out" | grep -v ': the same' | head -4
 	fi
 fi
 

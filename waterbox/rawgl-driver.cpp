@@ -91,7 +91,7 @@ struct Driver
 	/* the step */
 	uint64_t clock_ms;      /* the machine's time */
 	uint32_t step_ms;       /* of it, this step's */
-	int polls, read, render;
+	int polls, read;
 	uint64_t steps;
 
 	int16_t audio[RAWGL_AUDIO_MAX_SAMPLES * 2];
@@ -184,7 +184,10 @@ void ChimeraStub::prepareScreen(int &w, int &h, float ar[4])
 }
 
 /* the game's page, or a full-screen picture of the 3DO's or Windows 3.1's
- * at its own size (cut to 640x480); the size is kept whether drawn or not */
+ * at its own size (cut to 640x480). It is converted whether the frame is
+ * drawn or not: a step that shows nothing new (the game paused) hands out the
+ * last picture, so the picture is part of the state, and a state a Turbo
+ * seek stores must be the same bytes as one stored while playing. */
 void ChimeraStub::setScreenPixels555(const uint16_t *data, int w, int h)
 {
 	const int cw = w < RAWGL_VIDEO_MAX_WIDTH ? w : RAWGL_VIDEO_MAX_WIDTH;
@@ -192,7 +195,6 @@ void ChimeraStub::setScreenPixels555(const uint16_t *data, int w, int h)
 	if (cw <= 0 || ch <= 0) return;
 	g.video_w = cw;
 	g.video_h = ch;
-	if (!g.render) return;
 	for (int y = 0; y < ch; y++)
 		for (int x = 0; x < cw; x++)
 		{
@@ -372,7 +374,6 @@ int rawgldrv_init(char *err, int errsize)
 		snprintf(err, (size_t)errsize, "error.no_memory_for_the_game_s");
 		return 0;
 	}
-	g.render = 1;
 	coro_resume(g.co);
 	if (g.halted || !g.init_done)
 	{
@@ -401,7 +402,7 @@ void rawgldrv_frame(int render)
 	g.polls = 0;
 	g.read = 0;
 	g.audio_frames = 0;
-	g.render = render;
+	(void)render;   /* the picture is converted on every step (setScreenPixels555) */
 	if (!g.halted)
 	{
 		coro_resume(g.co);

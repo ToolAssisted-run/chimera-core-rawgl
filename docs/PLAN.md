@@ -343,6 +343,18 @@ Found in rawgl, not changed:
 - **JaffarPlus** plays Another World with a `UDLRF` input string (its quickerRAWGL); a Chimera mnemonic table for
   the `AnotherWorld` system could mirror it. In Chimera's movie line the console buttons (Code, Pause, the
   letters, Backspace) come before P1's (Up, Down, Left, Right, Action), BizHawk's grouping.
+- **The picture is converted on every step, drawn or not** (2026-12-11, Chimera's turbo states check). A step
+  that shows nothing new (the pause) hands out the last picture, so the picture is part of the state. It was
+  converted only on frames drawn, so a state stored by Chimera's Turbo seek, which runs frames without drawing
+  them, held an older picture and the drawing switch off, and was not the same bytes as a state stored on the
+  same step while playing; TAStudio's state history check reports such states as bad. Keeping the picture out
+  of the state instead broke the `session` leg: a state loaded into a new host during the pause handed out no
+  picture. Turbo now changes nothing in this core, the drawing switch is no longer kept, and the `turbo` leg
+  asks for the same run, pictures and all. The owner decided that every core's test script runs Chimera's
+  check (user-decided, 2026-12-10): the `engine` leg runs `chimera-run --check-turbo-states` at steps 20, 40
+  and 60 of its project. Before the change it named `g + 0x30c` (the switch) and `g + 0x2b5bc` (the picture);
+  with the conversion put back to frames drawn only, broken on purpose, it failed naming `g + 0x2b5bc`, and
+  so did the `turbo` leg. A state at step 59 is 1,362,980 bytes before and after.
 
 ## Left
 
